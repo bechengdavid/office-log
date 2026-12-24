@@ -185,13 +185,13 @@
     async function api(action, ...args) {
       let key = localStorage.getItem(KEY_STORAGE);
       if (!key) {
-        key = (prompt('請輸入辦公室通行碼') || '').trim();
+        key = (prompt('KEY:') || '').trim();
         localStorage.setItem(KEY_STORAGE, key);
       }
       const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action, key, args }) });
       const json = await res.json();
       if (!json.ok) {
-        if (json.error === '通行碼錯誤') localStorage.removeItem(KEY_STORAGE);
+        if (json.error === 'Wrong Key!') localStorage.removeItem(KEY_STORAGE);
         throw new Error(json.error);
       }
       return json.data;
@@ -231,7 +231,7 @@
       if (staff) {
         localStorage.setItem(STAFF_STORAGE_KEY, staff);
         badge.classList.remove('hidden');
-        triggerCamera(true);
+        // triggerCamera(true);
       } else {
         stopLiveScanner();
         localStorage.removeItem(STAFF_STORAGE_KEY);
@@ -241,7 +241,7 @@
 
     function renderStaffList(staffList) {
       const select = document.getElementById('staffSelect');
-      select.innerHTML = '<option value="">-- 請選擇同事姓名 --</option>';
+      select.innerHTML = '<option value="">-- 姓名 --</option>';
       staffList.forEach(name => {
         const opt = document.createElement('option');
         opt.value = name;
@@ -261,7 +261,7 @@
     function renderManualRoomList(roomsList) {
       allowedRoomsSet = new Set(roomsList || []);
       const select = document.getElementById('manualRoomSelect');
-      select.innerHTML = '<option value="">-- 請選擇房間 --</option>';
+      select.innerHTML = '<option value="">-- 房間 --</option>';
       (roomsList || []).forEach(loc => {
         const opt = document.createElement('option');
         opt.value = loc;
@@ -276,7 +276,7 @@
 
       if (!rooms || rooms.length === 0) {
         summary.textContent = '0/0';
-        container.innerHTML = '<div class="text-muted small text-center py-2">Room 分頁暫無 Location 資料</div>';
+        container.innerHTML = '<div class="text-muted small text-center py-2">無資料</div>';
         return;
       }
 
@@ -308,32 +308,32 @@
     }
 
     function loadInitialData() {
-      showLoading('載入名單及房間狀態...');
+      showLoading('Loading...');
       api('getInitialData')
         .then(data => {
           renderStaffList(data.staff || []);
           renderManualRoomList(data.roomsList || []);
           renderRoomStatus(data.rooms || []);
           hideLoading();
-          if (document.getElementById('staffSelect').value) triggerCamera(true);
+          //if (document.getElementById('staffSelect').value) triggerCamera(true);
         })
         .catch(err => {
           hideLoading();
-          showToast(err.message || '載入資料失敗', 'danger');
+          showToast(err.message || '載入失敗', 'danger');
         });
     }
 
     function refreshRooms() {
-      showLoading('刷新房間狀態...');
+      showLoading('Loading...');
       api('getTodayRoomStatus')
         .then(rooms => {
           renderRoomStatus(rooms || []);
           hideLoading();
-          showToast('已更新今日房間狀態', 'success');
+          showToast('Re-new success...', 'success');
         })
         .catch(err => {
           hideLoading();
-          showToast(err.message || '刷新失敗', 'danger');
+          showToast(err.message || 'Re-new failure', 'danger');
         });
     }
 
@@ -347,16 +347,17 @@
       if (repeat || isSubmitting) return;
 
       if (allowedRoomsSet.size > 0 && !allowedRoomsSet.has(cleanLoc)) {
-        showToast(`無效 QR Code「${cleanLoc}」，不在 Room 白名單內。`, 'danger');
+        showToast(`Wrong QR Code「${cleanLoc}」`, 'danger');
         return;
       }
       if (navigator.vibrate) navigator.vibrate(150);
+      stopLiveScanner();
       submitLog(cleanLoc, 'QR');
     }
 
     async function triggerCamera(auto = false) {
       if (!document.getElementById('staffSelect').value) {
-        showToast('請先揀選同事姓名！', 'warning');
+        showToast('請選姓名！', 'warning');
         return;
       }
       if (isLiveScanning) return;
@@ -483,13 +484,13 @@
         const cleanLoc = String(decodedText || '').trim();
         if (allowedRoomsSet.size > 0 && !allowedRoomsSet.has(cleanLoc)) {
           hideLoading();
-          showToast(`無效 QR Code「${cleanLoc}」，不在 Room 白名單內。`, 'danger');
+          showToast(`Wrong QR Code「${cleanLoc}」`, 'danger');
           return;
         }
         submitLog(cleanLoc, 'QR');
       } catch (_) {
         hideLoading();
-        showToast('識別唔到 QR Code，請對焦清晰、避免反光再影，或改用手動補錄。', 'danger');
+        showToast('請對焦清晰、避免反光再影，或改用手動輸入。', 'danger');
       }
     }
 
@@ -498,11 +499,11 @@
       const staff = document.getElementById('staffSelect').value;
       const room = document.getElementById('manualRoomSelect').value;
       if (!staff) {
-        showToast('請先揀選同事姓名！', 'warning');
+        showToast('請選姓名！', 'warning');
         return;
       }
       if (!room) {
-        showToast('請先揀選要補錄嘅房間！', 'warning');
+        showToast('請選房間！', 'warning');
         return;
       }
       localStorage.setItem(STAFF_STORAGE_KEY, staff);
